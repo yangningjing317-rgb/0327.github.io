@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2036 未来扫描 - 塔罗抽取</title>
+    <style>
+        :root {
+            --bg-dark: #0f0518;
+            --bg-light: #1c0a2e;
+            --text-main: #f0e6d2;
+            --text-muted: #a395b5;
+            --gold: #d4af37;
+            
+            /* 领域专属高级色 (用于发光和边框点缀) */
+            --color-1: #d4af37; /* 经济 - 真金 */
+            --color-2: #50c878; /* 环境 - 祖母绿 */
+            --color-3: #4682b4; /* 治理 - 灰蓝 */
+            --color-4: #b76e79; /* 社会 - 玫瑰金 */
+            --color-5: #00ced1; /* 技术 - 暗青 */
+            --color-6: #9966cc; /* 健康 - 紫水晶 */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'PingFang SC', 'Helvetica Neue', serif;
+            /* 2. 背景动态小星星和渐变，应用到整个主体 */
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%),
+                        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="none"/></svg>'); /* 占位背景层，防止文字选择 */
+            background-size: cover;
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* 2. 动态小星星背景，应用到整个主体和最后一页 */
+        body::before, #final-screen::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px),
+                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px),
+                radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 3px);
+            background-size: 550px 550px, 350px 350px, 250px 250px;
+            background-position: 0 0, 40px 60px, 130px 270px;
+            z-index: -2;
+            animation: background-stars 100s linear infinite;
+        }
+
+        /* 顶部星轨收藏栏 */
+        #collection-bar {
+            height: 150px; /* 1. 调整高度，使底部线条贴合加长后的卡牌 */
+            background: rgba(15, 5, 24, 0.6);
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 0 20px;
+            z-index: 10;
+        }
+
+        .mini-card {
+            width: 45px;
+            height: 120px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            text-align: center;
+            padding: 4px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+            color: var(--bg-dark);
+            font-weight: bold;
+            writing-mode: vertical-rl;
+            letter-spacing: 2px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .mini-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 主舞台 */
+        #main-stage {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 50px 20px;
+            position: relative;
+        }
+
+        #domain-header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeIn 1.5s ease;
+        }
+
+        #domain-title {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 8px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            /* 立体效果 */
+            color: #fff;
+            text-shadow: 1px 1px 0 #000, 2px 2px 0 #000, 3px 3px 0 #000, 4px 4px 0 #000, 
+                         5px 5px 0 rgba(212, 175, 55, 0.5), 
+                         0 0 10px rgba(212, 175, 55, 0.5); 
+        }
+
+        #domain-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            max-width: 550px;
+            line-height: 1.8;
+            letter-spacing: 1px;
+        }
+
+        /* 塔罗牌网格 */
+        #card-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 25px;
+            max-width: 900px;
+            perspective: 1200px;
+        }
+
+        .card-wrapper {
+            width: 130px;
+            height: 220px; /* 塔罗牌修长比例 */
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.4, 0.2, 0.2, 1), box-shadow 0.3s ease;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            /* 3. 卡牌立体厚度颜色侧面阴影 */
+            --depth-color: rgba(212, 175, 55, 0.05);
+            
+            /* 3. 卡牌流金边框花纹 - 应用到卡牌整体 */
+            border: 3px solid;
+            border-image: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, var(--gold) 50%, rgba(255,255,255,0.1) 100%) 1;
+            border-radius: 8px; /* 这个圆角在启用立体厚度后可能效果不明显，但作为基础保留 */
+        }
+
+        .card-wrapper:hover {
+            transform: translateY(-15px) rotateY(5deg);
+            box-shadow: 0 20px 30px rgba(0,0,0,0.6), 0 0 10px rgba(212, 175, 55, 0.3);
+        }
+
+        /* 3. 卡牌立体厚度侧面 */
+        .card-wrapper::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 100%;
+            height: calc(100% - 4px);
+            width: 10px;
+            background: #222;
+            transform: rotateY(90deg) translateZ(-5px);
+            border-radius: 0 4px 4px 0;
+            box-shadow: 1px 0 3px rgba(0,0,0,0.5), inset 0 0 5px var(--depth-color);
+            transition: inherit;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            overflow: hidden; /* 防止内容超出高级边框 */
+        }
+
+        /* 卡背：极简神秘 - 3. 魔法棒更美观，流金边框花纹通过 border-image 实现 */
+        .card-back {
+            background: linear-gradient(135deg, #1f0c38, #0f0518);
+            border: 1px solid rgba(255,255,255,0.1);
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 2. 在魔法棒后面加入流金粒子星空背景 */
+        .card-back::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(1px 1px at 25% 25%, var(--gold) 100%, transparent),
+                radial-gradient(1.5px 1.5px at 75% 35%, var(--gold) 100%, transparent),
+                radial-gradient(1px 1px at 85% 75%, var(--gold) 100%, transparent),
+                radial-gradient(2px 2px at 20% 80%, var(--gold) 100%, transparent),
+                radial-gradient(1.5px 1.5px at 50% 50%, var(--gold) 100%, transparent),
+                radial-gradient(circle at center, rgba(212, 175, 55, 0.15) 0%, transparent 60%);
+            opacity: 0.6;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 3. 魔法棒更美观，金色渐变头和流线杆 */
+        .card-back::after {
+            content: '';
+            width: 60px;
+            height: 60px;
+            position: relative;
+            z-index: 1; /* 确保在星空背景之上 */
+            background-image: 
+                /* 魔法棒杆 - 更柔和的金色渐变 */
+                linear-gradient(90deg, transparent 48%, rgba(212, 175, 55, 0.4) 49%, rgba(212, 175, 55, 0.4) 51%, transparent 52%),
+                /* 魔法棒头 - 更圆润质感的金色渐变 */
+                radial-gradient(circle at center, var(--gold) 0%, rgba(212, 175, 55, 0.8) 20%, transparent 25%),
+                radial-gradient(circle at 50% 15%, var(--gold) 0%, rgba(212, 175, 55, 0.8) 8%, transparent 12%),
+                radial-gradient(circle at 35% 35%, var(--gold) 0%, rgba(212, 175, 55, 0.8) 8%, transparent 12%),
+                radial-gradient(circle at 65% 35%, var(--gold) 0%, rgba(212, 175, 55, 0.8) 8%, transparent 12%);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+            background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+            opacity: 0.8;
+            transition: opacity 0.3s ease;
+        }
+
+        .card-wrapper:hover .card-back::after {
+            opacity: 1;
+        }
+
+        /* 卡面：翻转后在网格中的状态 */
+        .card-front {
+            background: #140722;
+            transform: rotateY(180deg);
+            padding: 15px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--gold);
+        }
+
+        /* 巨幅展示遮罩 */
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 3, 18, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            cursor: pointer; /* 提示用户可以点击 */
+        }
+
+        /* 修复了文字反转的巨型卡牌 */
+        .enlarged-card {
+            width: 90vw;
+            max-width: 460px;
+            height: 75vh;
+            max-height: 700px;
+            background: linear-gradient(to bottom, #1a0b2e, #0a0312);
+            border-radius: 12px;
+            padding: 40px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            
+            /* 动画初始状态：纯缩放，无翻转 */
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 60px rgba(0,0,0,0.8);
+        }
+
+        /* 放大出现状态 */
+        .enlarged-card.show {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        /* 收入顶部状态 */
+        .enlarged-card.collecting {
+            transform: scale(0.1) translateY(-1500px);
+            opacity: 0;
+        }
+
+        /* 巨型卡牌内的极简排版 */
+        .ec-tag {
+            font-size: 14px;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+
+        .ec-title {
+            font-size: 36px;
+            font-weight: 300;
+            letter-spacing: 5px;
+            margin-bottom: 40px;
+            color: var(--text-main);
+            position: relative;
+        }
+
+        .ec-title::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 1px;
+            background: var(--gold);
+        }
+
+        .ec-desc {
+            font-size: 16px;
+            line-height: 2.2;
+            color: var(--text-muted);
+            font-weight: 300;
+            letter-spacing: 1px;
+            max-width: 85%;
+        }
+        
+        /* 新增：点击继续的提示动画 */
+        .click-hint {
+            margin-top: 50px;
+            font-size: 13px;
+            color: var(--gold);
+            letter-spacing: 4px;
+            opacity: 0.7;
+            animation: pulse 1.5s infinite;
+        }
+
+        /* ===== 全新高级立体透明开始界面样式 ===== */
+        #start-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100vh;
+            z-index: 300;
+            background: inherit;
+            overflow: hidden; /* 保证光晕不出界 */
+        }
+
+        /* 玻璃拟态(Glassmorphism)中心面板 */
+        .glass-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 60px 80px;
+            /* 半透明深色背景配合极强的高斯模糊 */
+            background: rgba(20, 7, 34, 0.45);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border-radius: 20px;
+            /* 顶部与左侧的高光反光边缘，营造玻璃立体厚度 */
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            border-left: 1px solid rgba(255, 255, 255, 0.2);
+            /* 深邃外阴影与微弱内发光 */
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(212, 175, 55, 0.05);
+            z-index: 2;
+            transform-style: preserve-3d;
+            animation: fadeIn 1.5s ease-out forwards;
+        }
+
+        /* 高级文字介绍透视框 */
+        .intro-box {
+            background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(0,0,0,0.2));
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            border-radius: 8px;
+            padding: 35px 50px;
+            margin-bottom: 50px;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(212, 175, 55, 0.05), 0 10px 20px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        /* 框体顶部和底部的流金点缀线 */
+        .intro-box::before {
+            content: '';
+            position: absolute;
+            top: -1px; left: 15%; right: 15%; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+        }
+        .intro-box::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; left: 25%; right: 25%; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent);
+        }
+
+        /* 段落文字强制单行不折叠 */
+        .intro-box p {
+            font-size: 17px;
+            color: var(--text-muted);
+            letter-spacing: 3px;
+            line-height: 2.5;
+            margin: 0;
+            white-space: nowrap; /* 核心：强制不换行，一句话一行 */
+        }
+
+        .intro-box p.highlight {
+            color: var(--gold);
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 19px;
+            letter-spacing: 4px;
+            text-shadow: 0 0 15px rgba(212,175,55,0.4);
+        }
+
+        /* 全息环境光晕（Ambient Orbs）- 背后动态游动发光体 */
+        .ambient-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px); /* 极度模糊产生光晕感 */
+            z-index: 1;
+            opacity: 0.6;
+            animation: float-orb 12s ease-in-out infinite alternate;
+        }
+        
+        /* 1号球：金色，左上方 */
+        .orb-1 {
+            width: 400px; height: 400px;
+            background: rgba(212, 175, 55, 0.25);
+            top: 15%; left: 15%;
+        }
+        /* 2号球：紫水晶色，右下方 */
+        .orb-2 {
+            width: 500px; height: 500px;
+            background: rgba(153, 102, 204, 0.2);
+            bottom: 5%; right: 10%;
+            animation-delay: -6s;
+            animation-duration: 15s;
+        }
+        /* 3号球：暗青色，中间偏右 */
+        .orb-3 {
+            width: 300px; height: 300px;
+            background: rgba(0, 206, 209, 0.15);
+            top: 45%; left: 55%;
+            animation-delay: -3s;
+            animation-duration: 10s;
+        }
+
+        @keyframes float-orb {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(60px, -60px) scale(1.15); }
+        }
+        /* ===== 结束 ===== */
+
+        /* 结算界面 - 2. 深蓝紫色渐变的粒子星空效果，4. 更加有未来感 */
+        #final-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            padding: 60px 20px;
+            z-index: 200;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100%;
+            /* 2. 背景渐变与小星星背景，应用到最后一页 */
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%),
+                        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="none"/></svg>'); /* 占位背景层，防止文字选择 */
+            background-size: cover;
+            box-sizing: border-box;
+            /* 未来感背景装饰 */
+            background-image: radial-gradient(circle at 10% 10%, rgba(212, 175, 55, 0.05) 0%, transparent 50%),
+                              radial-gradient(circle at 90% 90%, rgba(212, 175, 55, 0.05) 0%, transparent 50%);
+        }
+        
+        /* 6. 最后一页上面的标题：未来浪潮，加粗，边框，立体 */
+        .final-title-futuristic {
+            font-weight: 900; /* 加粗 */
+            /* 边框 - 使用 text-stroke (非标准，广泛支持) */
+            -webkit-text-stroke: 1px rgba(212, 175, 55, 0.5); 
+            text-stroke: 1px rgba(212, 175, 55, 0.5);
+            /* 立体感 - 多层阴影 */
+            text-shadow: 
+                1px 1px 0 #000, 2px 2px 0 #000,
+                3px 3px 0 var(--depth-color),
+                4px 4px 0 rgba(212, 175, 55, 0.2),
+                0 0 15px rgba(212, 175, 55, 0.3);
+        }
+
+        .final-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-top: 40px;
+            margin-bottom: 50px;
+            max-width: 1000px;
+        }
+
+        /* 4. 更加有未来感，科技感，粒子融入卡牌样式 */
+        .final-card {
+            background: #140722;
+            padding: 25px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.3s ease;
+            position: relative;
+            /* 4. 金色渐变的顶部边框，增强科技感 */
+            border-top: 2px solid;
+            border-image: linear-gradient(90deg, transparent, var(--gold), transparent) 1;
+            /* 4. 立体感和金色阴影 */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5), inset 0 0 10px rgba(212, 175, 55, 0.05);
+            overflow: hidden; /* 4. 为粒子融入提供容器 */
+        }
+
+        /* 4. 粒子融入卡牌样式 - CSS 装饰，JS 粒子动态生成在 final-card 内部 */
+        .final-card:hover {
+            border-color: var(--gold);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(212, 175, 55, 0.2), inset 0 0 20px rgba(212, 175, 55, 0.1);
+        }
+
+        /* 未来感文本和装饰 */
+        .final-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.1), transparent);
+        }
+        
+        /* 4. JS 生成粒子容器的样式 */
+        .final-card-particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        
+        .final-card:hover .final-card-particles {
+            opacity: 1;
+        }
+
+        /* 4. 修改复制数据按钮：透明白底色，流金色文字 */
+        .btn-copy {
+            background: rgba(255, 255, 255, 0.1); /* 透明白色 */
+            backdrop-filter: blur(8px);
+            color: var(--gold); /* 流金色字 */
+            border: 1px solid var(--gold); /* 流金色边框 */
+            padding: 15px 45px;
+            font-size: 16px;
+            letter-spacing: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            /* 未来感按钮 */
+            position: relative;
+            overflow: hidden;
+            /* 立体加粗 */
+            font-weight: 900;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.1), 2px 2px 0 rgba(0,0,0,0.05);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+        }
+
+        .btn-copy:hover {
+            background: rgba(255, 255, 255, 0.2); /* Hover更亮的透明白 */
+            color: var(--gold);
+            box-shadow: 0 5px 20px rgba(212, 175, 55, 0.4), inset 0 0 10px rgba(255,255,255,0.2);
+        }
+
+        .btn-copy::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: all 0.6s ease;
+        }
+
+        .btn-copy:hover::before {
+            left: 100%;
+        }
+
+        /* 粒子效果容器 */
+        #particles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            /* 提升层级，确保无论在开始界面还是游戏中，粒子都能悬浮在最上方飘动 */
+            z-index: 350; 
+        }
+
+        /* 过渡跃迁动画样式 */
+        .fade-out {
+            animation: fadeOut 1s forwards ease-in-out;
+        }
+        
+        .fade-in {
+            animation: fadeIn 1.5s forwards ease-in-out;
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; filter: blur(0); }
+            to { opacity: 0; filter: blur(10px); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; filter: blur(10px); }
+            to { opacity: 1; filter: blur(0); }
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.3; }
+            50% { opacity: 1; }
+            100% { opacity: 0.3; }
+        }
+
+        /* 2. 星星背景动画，应用到整个主体和最后一页 */
+        @keyframes background-stars {
+            0% { background-position: 0 0, 40px 60px, 130px 270px; }
+            100% { background-position: -550px -550px, -310px -290px, -120px -280px; }
+        }
+
+        /* 粒子移动动画 */
+        @keyframes particle-move {
+            0% { opacity: 0; transform: translateY(0); }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-100px); }
+        }
+        
+        /* 4. JS 生成卡牌内部粒子的移动动画 */
+        @keyframes final-card-particle-move {
+            0% { opacity: 0; transform: translate(0, 0); }
+            10% { opacity: 0.8; }
+            90% { opacity: 0.8; }
+            100% { opacity: 0; transform: translate(calc(Math.random() * 50px - 25px), calc(Math.random() * 50px - 25px)); }
+        }
+
+        /* 移动端安全适配：避免文字被强制不折行撑破屏幕 */
+        @media (max-width: 800px) {
+            #card-grid { grid-template-columns: repeat(3, 1fr); }
+            .final-grid { grid-template-columns: repeat(2, 1fr); }
+            .enlarged-card { width: 85vw; padding: 25px; }
+            .ec-title { font-size: 28px; }
+            
+            /* 开始界面移动端适配 */
+            .glass-panel { padding: 40px 20px; width: 85vw; box-sizing: border-box; }
+            .intro-box { padding: 25px 15px; }
+            .intro-box p { 
+                white-space: normal; /* 手机端恢复折行，防止横向滚动条溢出 */
+                font-size: 15px; 
+            }
+        }
+        @media (max-width: 500px) {
+            #card-grid { grid-template-columns: repeat(2, 1fr); }
+            .final-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <div class="ambient-orb orb-1"></div>
+        <div class="ambient-orb orb-2"></div>
+        <div class="ambient-orb orb-3"></div>
+
+        <div class="glass-panel">
+            <h1 class="final-title-futuristic" style="font-size: 42px; color: var(--text-main); letter-spacing: 10px; margin-bottom: 30px; text-align: center;">未来浪潮卡牌抽取</h1>
+            
+            <div class="intro-box">
+                <p>在接下来的旅程中，我们将为你依次抽取 6 张专属的未来趋势卡牌，</p>
+                <p>覆盖经济、环境、治理、社会、技术与健康六大领域。</p>
+                <p class="highlight">这是属于你的未来浪潮，你准备好了吗？</p>
+            </div>
+            
+            <button class="btn-copy" onclick="startGame()">开始锁定未来</button>
+        </div>
+    </div>
+
+    <div id="collection-bar" style="display: none;"></div>
+
+    <div id="main-stage" style="display: none;">
+        <div id="domain-header">
+            <div id="domain-title">载入中...</div>
+            <div id="domain-desc"></div>
+        </div>
+        <div id="card-grid"></div>
+    </div>
+
+    <div id="overlay">
+        <div class="enlarged-card" id="enlarged-card">
+            <div class="ec-tag" id="ec-tag"></div>
+            <div class="ec-title" id="ec-title"></div>
+            <div class="ec-desc" id="ec-desc"></div>
+            <div class="click-hint">点击任意处继续</div>
+        </div>
+    </div>
+
+    <div id="final-screen">
+        <h1 class="final-title-futuristic" style="color: var(--text-main); letter-spacing: 8px; margin-bottom: 10px;">未来浪潮</h1>
+        <p style="color: var(--text-muted); letter-spacing: 2px;">跨越六大领域的洞察已完成锁定</p>
+        <div class="final-grid" id="final-grid"></div>
+        <button class="btn-copy" id="btn-copy-result" onclick="copyResults()">复制数据</button>
+    </div>
+
+    <div id="particles-container"></div>
+
+    <script>
+        const domains = [
+            {
+                name: "经济与商业",
+                desc: "算力与数据成为新的通用货币，商业价值在虚拟与现实的无缝转换中产生。",
+                color: "var(--color-1)",
+                cards: [
+                    { title: "未来职场", tag: "驱动", desc: "工作的本质正在演变，包括远程办公、技术的深度整合以及去中心化的新型组织结构。" },
+                    { title: "太空数据经济", tag: "新兴", desc: "基于向商业和政府客户销售高精度卫星图像、地球观测数据及空间分析建立的新商业模式。" },
+                    { title: "“他”经济", tag: "驱动", desc: "由晚婚等社会变化和男性气概准则演变驱动的，男性消费者经济实力的崛起与消费升级。" },
+                    { title: "AI 代理协作", tag: "流行", desc: "职场不再亲力亲为，而是指挥多个专属 AI 助手并行完成资料搜集、清洗与高阶建模任务。" },
+                    { title: "社区微制造", tag: "酝酿", desc: "购买数字图纸后，在社区 3D 打印中心直接生成实物零件，实现零物流、零库存的即时生产模式。" },
+                    { title: "空间计算营销", tag: "驱动", desc: "在物理引擎模拟的 VR 空间中拆解产品，让客户在虚拟环境中获得真实触感与深度交互体验。" },
+                    { title: "情绪感知服务", tag: "流行", desc: "穿戴设备实时监测客户微表情，系统自动提示最有效的沟通策略，实现服务业的精准情绪价值输出。" },
+                    { title: "逆向物流网", tag: "新兴", desc: "运用高级运筹学设计产品报废后的回收链路，使旧件能低成本、高效率地返回工厂实现循环再造。" },
+                    { title: "订阅制基建", tag: "流行", desc: "从住房到家电全采用动态订阅，智能合约根据实际使用时长精准结算，实现社会资源的最优利用。" },
+                    { title: "DAO 自治协作", tag: "显现", desc: "工作者不再入职公司，而是加入由代码运行的全球社群，通过投票机制共同推进大型项目研发。" }
+                ]
+            },
+            {
+                name: "环境与可持续",
+                desc: "生态红线是所有工程的底层逻辑，每一个工作环节都必须折算为地球的负荷。",
+                color: "var(--color-2)",
+                cards: [
+                    { title: "绿色混凝土", tag: "酝酿", desc: "研发低碳水泥和混凝土替代品，以大幅减少建筑行业产生的巨大碳足迹，实现建筑业转型。" },
+                    { title: "植物提取奶", tag: "流行", desc: "利用低环境影响的压榨方法，从燕麦、大麻等植物中提取营养且可持续的替代乳制品。" },
+                    { title: "深度脱碳", tag: "驱动", desc: "全面减少化石燃料燃烧产生的温室气体，推动从能源供应到制造末端的全行业绿色转型。" },
+                    { title: "直接空气捕集", tag: "酝酿", desc: "直接从大气中捕获二氧化碳进行地质存储或利用，是实现全球碳负排放的关键工程技术。" },
+                    { title: "轨道碎片危机", tag: "流行", desc: "国际社会日益认识到太空垃圾对近地轨道可持续性和未来空间探索构成的严重环境威胁。" },
+                    { title: "气候地球观测", tag: "驱动", desc: "利用卫星星座从轨道高频监测温室气体、海平面、森林砍伐等关键气候指标，辅助决策。" },
+                    { title: "微电网智能调", tag: "新兴", desc: "通过 AI 动态调度千家万户的太阳能板与新能源车电池，实现社区级电力的错峰动态平衡。" },
+                    { title: "室内独立生态", tag: "流行", desc: "引入净化真菌和微型水循环，打造 100% 离网生存且空气质量恒定的封闭式智能化建筑环境。" },
+                    { title: "农田机器人群", tag: "驱动", desc: "农业者化身指挥官，操控多光谱微型机器人集群进行精准除草、授粉与采摘，实现农业自动化。" },
+                    { title: "视觉废品分拣", tag: "流行", desc: "利用极速识别万种材料光谱的机器视觉，维护极高精度的垃圾分拣自动化网，彻底终结填埋。" }
+                ]
+            },
+            {
+                name: "治理与政策",
+                desc: "代码即法律。监管的焦点不仅是人类行为，更在于防范算法黑箱与技术异化。",
+                color: "var(--color-3)",
+                cards: [
+                    { title: "神经政治学", tag: "显现", desc: "将认知神经科学应用于政治信息传递、说服技巧及对选民潜意识行为的深度理解与分析。" },
+                    { title: "欧盟 AI 法案", tag: "流行", desc: "欧盟通过的全球首个广泛监管人工智能开发与使用的法律框架，确立了算法问责的国际标准。" },
+                    { title: "再培训紧迫性", tag: "新兴", desc: "面对技术引发的结构性失业，社会对劳动者进行大规模重新培训和技能提升的迫切需求。" },
+                    { title: "被遗忘权", tag: "显现", desc: "公民要求从互联网上彻底删除其个人历史信息的权利，在法律层面获得了明确的技术保障。" },
+                    { title: "健康公共职责", tag: "流行", desc: "政府通过预防性的公共卫生倡议和医疗体系，在确保公民健康方面承担起更大责任。" },
+                    { title: "护鸟天际线", tag: "显现", desc: "如纽约市通过立法强制在夜间调暗摩天大楼的灯光，以减少候鸟碰撞的生态治理措施。" },
+                    { title: "AI 辅助民主", tag: "酝酿", desc: "实验性利用大模型支持公民咨询、总结海量公众意见，从而促进更大规模的参与式决策。" },
+                    { title: "太空军事化", tag: "流行", desc: "各国竞相发展基于外层空间的监视网络、导弹跟踪系统以及反卫星武器等国防防御能力。" },
+                    { title: "跨星球治理", tag: "酝酿", desc: "法学和政治学界开始为人类未来在火星定居点，构思早期的管辖权、财产法与法律框架。" },
+                    { title: "智能合约征税", tag: "驱动", desc: "税务系统与智能合约直接打通，在交易发生的瞬间自动扣缴，财务工作向算法架构领域转型。" }
+                ]
+            },
+            {
+                name: "社会文化",
+                desc: "人类在混合现实与 AGI 的冲击下，正经历着一场前所未有的身份与认知革命。",
+                color: "var(--color-4)",
+                cards: [
+                    { title: "地外身份认同", tag: "显现", desc: "随着商业航天的发展，文化界严肃探讨人类永久离开地球生活对“人性”定义的重塑。" },
+                    { title: "刻意技术节制", tag: "酝酿", desc: "越来越多的人开始刻意限制数字技术的使用，以改善心理健康并夺回深度思考的控制权。" },
+                    { title: "混合现实教学", tag: "新兴", desc: "在家庭客厅调出三维全息沙盘，教师、学生与家长通过手势交互进行跨越物理距离的探索。" },
+                    { title: "神经多样包容", tag: "新兴", desc: "社会不再将自闭症等视为病症，而是通过界面适配，将其转化为特定数据领域的职场优势。" },
+                    { title: "AI 伴侣伦理", tag: "流行", desc: "探讨人类与高情商 AI 建立深度社交依赖后的权利边界，及监管算法介入的隐性操纵风险。" },
+                    { title: "记忆外包习惯", tag: "新兴", desc: "基础知识无需死记硬背，人才考核重点彻底转向如何利用个人“数字外脑”进行高效整合。" },
+                    { title: "个性叙事引擎", tag: "驱动", desc: "影视剧情会根据观众实时心率、眼动数据自动改写走向，实现真正“一人一个版本”的美学。" },
+                    { title: "全民开源创客", tag: "流行", desc: "普通家庭能够熟练下载开源图纸，利用 3D 打印机自行修复生活中损坏的零件，重塑消费文化。" },
+                    { title: "脑波直接共情", tag: "酝酿", desc: "化解矛盾不再单纯靠语言，通过设备直接将焦虑或喜悦的神经电平传导给对方，实现真实共感。" },
+                    { title: "权威中轴转移", tag: "驱动", desc: "学生不再迷信唯一答案，而是习惯向通用 AI 交叉求证，教育彻底转向对“提问艺术”的培养。" }
+                ]
+            },
+            {
+                name: "技术创新",
+                desc: "技术彻底消失在背景中。操作不再靠手，而是靠意识、意图与自然的感官交互。",
+                color: "var(--color-5)",
+                cards: [
+                    { title: "纳米 3D 打印", tag: "酝酿", desc: "在亚微米级别打印定制化的微观物理组件，具有极高的准确性和工程精度，重塑精密制造。" },
+                    { title: "人机协同协作", tag: "新兴", desc: "工作场所中人类与高级机器人之间无缝协作，极大提高生产效率，实现体力劳动的解放。" },
+                    { title: "技术驱动教育", tag: "驱动", desc: "AI 驱动的数字导师能根据学生独特的优势、劣势和认知节奏，提供极其精准的定制化教育。" },
+                    { title: "多组学测序", tag: "酝酿", desc: "通过整合基因组、代谢组等多维度数据，提供全面的生物学快照，为精准医疗奠定底层基础。" },
+                    { title: "平价顶尖 AI", tag: "显现", desc: "以极低算力成本达到顶尖性能的 AI 模型涌现，彻底打破了技术垄断，加速了全球创新。" },
+                    { title: "城市空中交通", tag: "新兴", desc: "使用自动化的电动垂直起降飞行器，在城市低空域构建三维立体运输网络，缓解地面拥堵。" },
+                    { title: "量子计算", tag: "新兴", desc: "利用量子比特的叠加和纠缠态，执行远超传统计算机速度的复杂计算，突破科研瓶颈。" },
+                    { title: "仿生软体机器", tag: "酝酿", desc: "由灵活、顺应性材料制成的机器人，能实现更安全的人机物理交互，应用于医疗与服务。" },
+                    { title: "P2P 开源模式", tag: "驱动", desc: "人们在软硬件领域越来越多地直接进行无中介协作，对中心化管理机构的需求急剧下降。" },
+                    { title: "超高效太阳能", tag: "新兴", desc: "在光伏板上添加新型晶体涂层，大幅突破传统电池效率极限，让能源像空气一样廉价。" }
+                ]
+            },
+            {
+                name: "身心健康",
+                desc: "医疗变为日常的预测性维护，健康不仅是无病，更是身体机能与认知能力的持续巅峰。",
+                color: "var(--color-6)",
+                cards: [
+                    { title: "太空制药工程", tag: "显现", desc: "利用微重力环境开发药物，提供地球上无法实现的完美结晶配方，攻克多种疑难杂症。" },
+                    { title: "社交干预处方", tag: "显现", desc: "医疗体系将孤独视为健康风险，医生开具参与社区互助等活动的“社交处方”进行治疗。" },
+                    { title: "量化病人数据", tag: "流行", desc: "利用持续监测的穿戴设备追踪微观生理数据，实现疾病的早期发现与全天候健康运维。" },
+                    { title: "时间生物医学", tag: "酝酿", desc: "严格根据个人的昼夜节律和生物钟定时进行医疗干预，极大提高疗效并减少系统性副作用。" },
+                    { title: "人体硬件植入", tag: "流行", desc: "将微型设备植入皮下或神经系统，以增强人类物理感知能力或实现特定的美学功能改造。" },
+                    { title: "超人类主义", tag: "酝酿", desc: "积极实践通过前沿科技从根本上增强机能、超越生物学极限的群体，引发社会伦理新讨论。" },
+                    { title: "迷幻剂辅助疗法", tag: "酝酿", desc: "在临床环境下使用特定精神活性物质配合心理辅导，用于攻克抑郁、PTSD 等心理顽疾。" },
+                    { title: "智能肠道监控", tag: "新兴", desc: "通过卫生间设备的日常自动采样，实时监控菌群变化，并向终端推送最适合当天的精准食谱。" },
+                    { title: "创伤神经擦除", tag: "显现", desc: "利用光遗传学技术精准干预特定脑区，物理抹除重大事故带来的极端痛苦记忆，修复心理创伤。" },
+                    { title: "血管纳米巡逻", tag: "显现", desc: "被注射进体内的数万个纳米机器人日夜巡逻，发现早期癌变细胞后原地精准清除，实现零创医疗。" }
+                ]
+            }
+        ];
+
+        let currentDomainIndex = 0;
+        let collectedCards = [];
+        let isAnimating = false;
+
+        // 初始化星轨（顶部占位）
+        const collectionBar = document.getElementById('collection-bar');
+        for(let i=0; i<6; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'mini-card';
+            slot.id = 'slot-' + i;
+            slot.innerText = '未\n知';
+            collectionBar.appendChild(slot);
+        }
+
+        // 新增：点击开始游戏逻辑
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('collection-bar').style.display = 'flex';
+            document.getElementById('main-stage').style.display = 'flex';
+            loadDomain(0);
+        }
+
+        // 整个软件加入一些粒子的效果，主体和最后一页通用
+        function createParticles() {
+            const container = document.getElementById('particles-container');
+            const particleCount = 100;
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.style.position = 'absolute';
+                particle.style.width = Math.random() * 3 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = `rgba(212, 175, 55, ${Math.random() * 0.5 + 0.1})`;
+                particle.style.borderRadius = '50%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animation = `particle-move ${Math.random() * 2 + 1}s ease-in-out infinite`;
+                container.appendChild(particle);
+            }
+        }
+        
+        // 为最后一页卡牌创建与其关联的粒子效果
+        function createFinalCardParticles(cardContainer) {
+            const particleContainer = cardContainer.querySelector('.final-card-particles');
+            const particleCount = 20;
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.style.position = 'absolute';
+                particle.style.width = Math.random() * 2 + 1 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = `rgba(212, 175, 55, ${Math.random() * 0.3 + 0.1})`;
+                particle.style.borderRadius = '50%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.left = Math.random() * 100 + '%';
+                // 随机方向和距离
+                particle.style.animation = `final-card-particle-move ${Math.random() * 1 + 0.5}s ease-in-out infinite`;
+                particleContainer.appendChild(particle);
+            }
+        }
+
+        // 高级粒子跃迁动画，用于切换到最后的结果页
+        function triggerAdvancedTransition(callback) {
+            // 给当前界面添加模糊淡出效果
+            document.getElementById('collection-bar').classList.add('fade-out');
+            document.getElementById('main-stage').classList.add('fade-out');
+            
+            // 粒子爆炸效果
+            const container = document.getElementById('particles-container');
+            const rect = document.body.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+
+            for(let i=0; i<150; i++) {
+                const p = document.createElement('div');
+                p.style.position = 'absolute';
+                p.style.left = cx + 'px';
+                p.style.top = cy + 'px';
+                p.style.width = Math.random() * 4 + 2 + 'px';
+                p.style.height = p.style.width;
+                // 金色和高级灰紫色粒子交织
+                p.style.background = Math.random() > 0.5 ? 'var(--gold)' : '#a395b5';
+                p.style.borderRadius = '50%';
+                p.style.pointerEvents = 'none';
+                p.style.zIndex = '9999';
+                p.style.boxShadow = `0 0 10px ${p.style.background}`;
+                container.appendChild(p);
+
+                // 从中心向四周飞散
+                const angle = Math.random() * Math.PI * 2;
+                const distance = Math.random() * Math.max(cx, cy) * 1.5;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance;
+
+                p.animate([
+                    { transform: 'translate(-50%, -50%) scale(0)', opacity: 0, offset: 0 },
+                    { transform: `translate(calc(-50% + ${tx * 0.2}px), calc(-50% + ${ty * 0.2}px)) scale(1.5)`, opacity: 1, offset: 0.4 },
+                    { transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(0)`, opacity: 0, offset: 1 }
+                ], {
+                    duration: 2000 + Math.random() * 1000,
+                    easing: 'cubic-bezier(0.25, 1, 0.5, 1)'
+                });
+
+                setTimeout(() => p.remove(), 3000);
+            }
+
+            // 等待粒子散开到高潮时执行回调
+            setTimeout(callback, 1200); 
+        }
+
+        function loadDomain(index) {
+            if (index >= domains.length) {
+                showFinalScreen();
+                return;
+            }
+
+            const domain = domains[index];
+            const titleEl = document.getElementById('domain-title');
+            titleEl.innerText = `[ ${domain.name} ]`;
+            titleEl.style.textShadow = `1px 1px 0 #000, 2px 2px 0 #000, 3px 3px 0 #000, 4px 4px 0 #000, 
+                                          5px 5px 0 ${domain.color}80, 
+                                          0 0 10px ${domain.color}`;
+            
+            document.getElementById('domain-desc').innerText = domain.desc;
+            
+            const grid = document.getElementById('card-grid');
+            grid.innerHTML = '';
+            
+            const shuffledCards = [...domain.cards].sort(() => Math.random() - 0.5);
+
+            shuffledCards.forEach((card, i) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'card-wrapper';
+                wrapper.style.animation = `fadeIn 1s ease forwards ${i * 0.08}s`;
+                wrapper.style.opacity = '0';
+                
+                // 卡牌立体厚度侧面阴影
+                wrapper.style.setProperty('--depth-color', `${domain.color}1a`); /* 使用极低不透明度的领域颜色作为侧面阴影 */
+
+                // 设置卡面背面边框的发光色为当前领域的颜色
+                wrapper.innerHTML = `
+                    <div class="card-face card-back" style="border-color: ${domain.color}40;"></div>
+                    <div class="card-face card-front" style="border-color: ${domain.color};">
+                        <div style="font-size:24px; color:${domain.color}">✧</div>
+                    </div>
+                `;
+                
+                wrapper.onclick = () => handleCardClick(card, domain, wrapper);
+                grid.appendChild(wrapper);
+            });
+        }
+
+        function handleCardClick(card, domain, element) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            // 网格中的卡牌翻转
+            element.style.transform = 'rotateY(180deg) scale(1.05)';
+            element.style.zIndex = '10';
+
+            setTimeout(() => {
+                showEnlargedCard(card, domain);
+            }, 600);
+        }
+
+        function showEnlargedCard(card, domain) {
+            const overlay = document.getElementById('overlay');
+            const ec = document.getElementById('enlarged-card');
+            
+            // 确保动画类被重置
+            ec.classList.remove('collecting');
+            
+            // 填充内容
+            document.getElementById('ec-title').innerText = card.title;
+            const tagEl = document.getElementById('ec-tag');
+            tagEl.innerText = `[ ${card.tag} ]`;
+            tagEl.style.color = domain.color;
+            
+            document.getElementById('ec-desc').innerText = card.desc;
+            
+            // 边框发光点缀
+            ec.style.border = `1px solid ${domain.color}`;
+            ec.style.boxShadow = `0 0 50px ${domain.color}30, inset 0 0 20px ${domain.color}10`;
+
+            overlay.style.display = 'flex';
+            
+            // 触发放大动画
+            setTimeout(() => {
+                overlay.style.opacity = '1';
+                ec.classList.add('show');
+            }, 50);
+
+            // 修改：取消原本的 setTimeout 定时器，改为用户点击卡牌区触发进入下一轮
+            overlay.onclick = () => {
+                overlay.onclick = null; // 防止双击触发多次
+                moveToTop(card, domain);
+            };
+        }
+
+        function moveToTop(card, domain) {
+            const overlay = document.getElementById('overlay');
+            const ec = document.getElementById('enlarged-card');
+            
+            // 触发收集动画
+            ec.classList.remove('show');
+            ec.classList.add('collecting');
+            overlay.style.opacity = '0';
+
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                
+                collectedCards.push({ domainName: domain.name, ...card });
+                const slot = document.getElementById('slot-' + currentDomainIndex);
+                
+                // 顶部卡槽显示卡牌全名
+                slot.innerText = card.title; 
+                
+                // 六种高级渐变的莫兰迪/流金至静谧蓝系列配色
+                const topCardColors = [
+                    { bg: 'rgba(212, 175, 55, 0.15)', text: '#f5e6b3' },  // 1: 香槟金
+                    { bg: 'rgba(205, 149, 117, 0.15)', text: '#ebd1c5' }, // 2: 玫瑰金
+                    { bg: 'rgba(188, 122, 143, 0.15)', text: '#e6c8d1' }, // 3: 烟熏粉
+                    { bg: 'rgba(163, 149, 181, 0.15)', text: '#ded4e6' }, // 4: 高级灰紫
+                    { bg: 'rgba(119, 136, 153, 0.15)', text: '#d1d8df' }, // 5: 雾霾蓝
+                    { bg: 'rgba(70, 130, 180, 0.15)', text: '#c2d6e8' }   // 6: 静谧海蓝
+                ];
+                
+                const colorConfig = topCardColors[currentDomainIndex];
+                slot.style.background = colorConfig.bg; 
+                slot.style.color = colorConfig.text;
+                
+                // 保持玻璃拟态与高级3D反光
+                slot.style.backdropFilter = 'blur(10px)'; 
+                slot.style.border = '1px solid rgba(255,255,255,0.15)';
+                slot.style.borderTop = '1px solid rgba(255,255,255,0.3)'; 
+                slot.style.borderLeft = '1px solid rgba(255,255,255,0.3)'; 
+                slot.style.boxShadow = '2px 4px 10px rgba(0,0,0,0.4), inset 1px 1px 3px rgba(255,255,255,0.1)';
+                slot.classList.add('visible');
+                
+                // 进入下一个领域
+                currentDomainIndex++;
+                isAnimating = false;
+                loadDomain(currentDomainIndex);
+            }, 800);
+        }
+
+        function showFinalScreen() {
+            // 加入高级粒子跃迁动画过渡
+            triggerAdvancedTransition(() => {
+                // 隐藏顶部的卡牌记录列
+                document.getElementById('collection-bar').style.display = 'none';
+                document.getElementById('main-stage').style.display = 'none';
+                
+                const finalScreen = document.getElementById('final-screen');
+                const finalGrid = document.getElementById('final-grid');
+                
+                collectedCards.forEach((card, index) => {
+                    const domainColor = domains[index].color;
+                    const div = document.createElement('div');
+                    div.className = 'final-card';
+                    // 为卡牌内部粒子提供容器
+                    div.innerHTML = `
+                        <div class="final-card-particles"></div>
+                        <div style="font-size:11px; color:${domainColor}; letter-spacing:2px; margin-bottom:8px; text-transform:uppercase; position: relative;">${card.domainName}</div>
+                        <div style="font-size:20px; font-weight:300; color:var(--text-main); margin-bottom:12px; letter-spacing:1px; position: relative;">
+                            ${card.title} 
+                        </div>
+                        <div style="font-size:13px; color:var(--text-muted); line-height:1.8; position: relative;">${card.desc}</div>
+                    `;
+                    finalGrid.appendChild(div);
+                    // 为每个卡牌生成与其关联的粒子效果
+                    createFinalCardParticles(div);
+                });
+
+                finalScreen.style.display = 'flex';
+                finalScreen.classList.add('fade-in'); // 结果页淡入
+            });
+        }
+
+        function copyResults() {
+            let text = "✧ 2036 未来扫描矩阵 ✧\n\n";
+            collectedCards.forEach(card => {
+                text += `[${card.domainName}]\n`;
+                text += `节点：${card.title} (${card.tag})\n`;
+                text += `解析：${card.desc}\n\n`;
+            });
+            
+            navigator.clipboard.writeText(text).then(() => {
+                // 精准选中最后界面的按钮
+                const btn = document.getElementById('btn-copy-result');
+                const originalText = btn.innerText;
+                
+                // 成功修改文字提示
+                btn.innerText = "未来已复制";
+                
+                // 点击后按钮样式动画反馈
+                btn.style.background = "rgba(255, 255, 255, 0.3)";
+                btn.style.color = "var(--gold)";
+                
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    // 恢复透明白色和流金色文字
+                    btn.style.background = "rgba(255, 255, 255, 0.1)"; 
+                    btn.style.color = "var(--gold)"; 
+                }, 2000);
+            }).catch(err => {
+                alert('复制失败，请手动选择。');
+            });
+        }
+
+        window.onload = () => {
+            // loadDomain(0); 去除自动开始，改为由用户点击按钮触发
+            createParticles(); // 加载粒子效果
+        };
+    </script>
+</body>
+</html>

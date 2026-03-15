@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2036 Future Scan - Tarot Draw</title>
+    <style>
+        :root {
+            --bg-dark: #0f0518;
+            --bg-light: #1c0a2e;
+            --text-main: #f0e6d2;
+            --text-muted: #a395b5;
+            --gold: #d4af37;
+            
+            /* Domain-specific premium colors (for glows and borders) */
+            --color-1: #d4af37; /* Economy - Pure Gold */
+            --color-2: #50c878; /* Environment - Emerald */
+            --color-3: #4682b4; /* Governance - Steel Blue */
+            --color-4: #b76e79; /* Society - Rose Gold */
+            --color-5: #00ced1; /* Technology - Dark Cyan */
+            --color-6: #9966cc; /* Health - Amethyst */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            /* Background dynamic stars and gradient, applied to main body */
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%),
+                        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="none"/></svg>'); 
+            background-size: cover;
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Dynamic star background */
+        body::before, #final-screen::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px),
+                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px),
+                radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 3px);
+            background-size: 550px 550px, 350px 350px, 250px 250px;
+            background-position: 0 0, 40px 60px, 130px 270px;
+            z-index: -2;
+            animation: background-stars 100s linear infinite;
+        }
+
+        /* Top star-track collection bar */
+        #collection-bar {
+            height: 150px;
+            background: rgba(15, 5, 24, 0.6);
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 0 20px;
+            z-index: 10;
+        }
+
+        .mini-card {
+            width: 45px;
+            height: 120px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            text-align: center;
+            padding: 4px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+            color: var(--bg-dark);
+            font-weight: bold;
+            writing-mode: vertical-rl;
+            letter-spacing: 2px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .mini-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Main Stage */
+        #main-stage {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 50px 20px;
+            position: relative;
+        }
+
+        #domain-header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeIn 1.5s ease;
+        }
+
+        #domain-title {
+            font-size: 28px;
+            font-weight: 900;
+            letter-spacing: 6px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            /* 3D Effect */
+            color: #fff;
+            text-shadow: 1px 1px 0 #000, 2px 2px 0 #000, 3px 3px 0 #000, 4px 4px 0 #000, 
+                         5px 5px 0 rgba(212, 175, 55, 0.5), 
+                         0 0 10px rgba(212, 175, 55, 0.5); 
+        }
+
+        #domain-desc {
+            font-size: 14px;
+            color: var(--text-muted);
+            max-width: 600px;
+            line-height: 1.8;
+            letter-spacing: 1px;
+        }
+
+        /* Tarot Card Grid */
+        #card-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 25px;
+            max-width: 900px;
+            perspective: 1200px;
+        }
+
+        .card-wrapper {
+            width: 130px;
+            height: 220px;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.4, 0.2, 0.2, 1), box-shadow 0.3s ease;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            /* 3D card depth color */
+            --depth-color: rgba(212, 175, 55, 0.05);
+            
+            /* Flowing gold border pattern */
+            border: 3px solid;
+            border-image: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, var(--gold) 50%, rgba(255,255,255,0.1) 100%) 1;
+            border-radius: 8px; 
+        }
+
+        .card-wrapper:hover {
+            transform: translateY(-15px) rotateY(5deg);
+            box-shadow: 0 20px 30px rgba(0,0,0,0.6), 0 0 10px rgba(212, 175, 55, 0.3);
+        }
+
+        /* 3D Side Depth */
+        .card-wrapper::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 100%;
+            height: calc(100% - 4px);
+            width: 10px;
+            background: #222;
+            transform: rotateY(90deg) translateZ(-5px);
+            border-radius: 0 4px 4px 0;
+            box-shadow: 1px 0 3px rgba(0,0,0,0.5), inset 0 0 5px var(--depth-color);
+            transition: inherit;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* Card Back: Minimalist Mystery */
+        .card-back {
+            background: linear-gradient(135deg, #1f0c38, #0f0518);
+            border: 1px solid rgba(255,255,255,0.1);
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Flowing gold particle star background */
+        .card-back::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(1px 1px at 25% 25%, var(--gold) 100%, transparent),
+                radial-gradient(1.5px 1.5px at 75% 35%, var(--gold) 100%, transparent),
+                radial-gradient(1px 1px at 85% 75%, var(--gold) 100%, transparent),
+                radial-gradient(2px 2px at 20% 80%, var(--gold) 100%, transparent),
+                radial-gradient(1.5px 1.5px at 50% 50%, var(--gold) 100%, transparent),
+                radial-gradient(circle at center, rgba(212, 175, 55, 0.15) 0%, transparent 60%);
+            opacity: 0.6;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Magic wand icon */
+        .card-back::after {
+            content: '';
+            width: 60px;
+            height: 60px;
+            position: relative;
+            z-index: 1;
+            background-image: 
+                linear-gradient(90deg, transparent 48%, rgba(212, 175, 55, 0.4) 49%, rgba(212, 175, 55, 0.4) 51%, transparent 52%),
+                radial-gradient(circle at center, var(--gold) 0%, rgba(212, 175, 55, 0.8) 20%, transparent 25%),
+                radial-gradient(circle at 50% 15%, var(--gold) 0%, rgba(212, 175, 55, 0.8) 8%, transparent 12%),
+                radial-gradient(circle at 35% 35%, var(--gold) 0%, rgba(212, 175, 55, 0.8) 8%, transparent 12%),
+                radial-gradient(circle at 65% 35%, var(--gold) 0%, rgba(212, 175, 55, 0.8) 8%, transparent 12%);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+            background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+            opacity: 0.8;
+            transition: opacity 0.3s ease;
+        }
+
+        .card-wrapper:hover .card-back::after {
+            opacity: 1;
+        }
+
+        /* Card Front */
+        .card-front {
+            background: #140722;
+            transform: rotateY(180deg);
+            padding: 15px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--gold);
+        }
+
+        /* Giant display overlay */
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 3, 18, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            cursor: pointer; 
+        }
+
+        /* Enlarged card */
+        .enlarged-card {
+            width: 90vw;
+            max-width: 460px;
+            height: 75vh;
+            max-height: 700px;
+            background: linear-gradient(to bottom, #1a0b2e, #0a0312);
+            border-radius: 12px;
+            padding: 40px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 60px rgba(0,0,0,0.8);
+        }
+
+        .enlarged-card.show {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .enlarged-card.collecting {
+            transform: scale(0.1) translateY(-1500px);
+            opacity: 0;
+        }
+
+        .ec-tag {
+            font-size: 14px;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+
+        .ec-title {
+            font-size: 32px;
+            font-weight: 300;
+            letter-spacing: 3px;
+            margin-bottom: 40px;
+            color: var(--text-main);
+            position: relative;
+        }
+
+        .ec-title::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 1px;
+            background: var(--gold);
+        }
+
+        .ec-desc {
+            font-size: 15px;
+            line-height: 1.8;
+            color: var(--text-muted);
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            max-width: 90%;
+        }
+        
+        .click-hint {
+            margin-top: 50px;
+            font-size: 13px;
+            color: var(--gold);
+            letter-spacing: 4px;
+            opacity: 0.7;
+            animation: pulse 1.5s infinite;
+            text-transform: uppercase;
+        }
+
+        /* ===== New Premium Glassmorphism Start Screen ===== */
+        #start-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100vh;
+            z-index: 300;
+            background: inherit;
+            overflow: hidden; 
+        }
+
+        /* Glass Panel */
+        .glass-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 60px 80px;
+            background: rgba(20, 7, 34, 0.45);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            border-left: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(212, 175, 55, 0.05);
+            z-index: 2;
+            transform-style: preserve-3d;
+            animation: fadeIn 1.5s ease-out forwards;
+        }
+
+        /* Premium Text Intro Box */
+        .intro-box {
+            background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(0,0,0,0.2));
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            border-radius: 8px;
+            padding: 35px 50px;
+            margin-bottom: 50px;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(212, 175, 55, 0.05), 0 10px 20px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .intro-box::before {
+            content: '';
+            position: absolute;
+            top: -1px; left: 15%; right: 15%; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+        }
+        .intro-box::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; left: 25%; right: 25%; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent);
+        }
+
+        .intro-box p {
+            font-size: 16px;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            line-height: 2.2;
+            margin: 0;
+            white-space: nowrap; 
+        }
+
+        .intro-box p.highlight {
+            color: var(--gold);
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 18px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 15px rgba(212,175,55,0.4);
+            text-transform: uppercase;
+        }
+
+        /* Ambient Orbs */
+        .ambient-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px); 
+            z-index: 1;
+            opacity: 0.6;
+            animation: float-orb 12s ease-in-out infinite alternate;
+        }
+        
+        .orb-1 {
+            width: 400px; height: 400px;
+            background: rgba(212, 175, 55, 0.25);
+            top: 15%; left: 15%;
+        }
+        .orb-2 {
+            width: 500px; height: 500px;
+            background: rgba(153, 102, 204, 0.2);
+            bottom: 5%; right: 10%;
+            animation-delay: -6s;
+            animation-duration: 15s;
+        }
+        .orb-3 {
+            width: 300px; height: 300px;
+            background: rgba(0, 206, 209, 0.15);
+            top: 45%; left: 55%;
+            animation-delay: -3s;
+            animation-duration: 10s;
+        }
+
+        @keyframes float-orb {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(60px, -60px) scale(1.15); }
+        }
+        /* ===== End Screen styles ===== */
+
+        #final-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            padding: 60px 20px;
+            z-index: 200;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-height: 100%;
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%),
+                        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="none"/></svg>'); 
+            background-size: cover;
+            box-sizing: border-box;
+            background-image: radial-gradient(circle at 10% 10%, rgba(212, 175, 55, 0.05) 0%, transparent 50%),
+                              radial-gradient(circle at 90% 90%, rgba(212, 175, 55, 0.05) 0%, transparent 50%);
+        }
+        
+        .final-title-futuristic {
+            font-weight: 900; 
+            -webkit-text-stroke: 1px rgba(212, 175, 55, 0.5); 
+            text-stroke: 1px rgba(212, 175, 55, 0.5);
+            text-shadow: 
+                1px 1px 0 #000, 2px 2px 0 #000,
+                3px 3px 0 var(--depth-color),
+                4px 4px 0 rgba(212, 175, 55, 0.2),
+                0 0 15px rgba(212, 175, 55, 0.3);
+            text-transform: uppercase;
+        }
+
+        .final-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-top: 40px;
+            margin-bottom: 50px;
+            max-width: 1000px;
+        }
+
+        .final-card {
+            background: #140722;
+            padding: 25px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.3s ease;
+            position: relative;
+            border-top: 2px solid;
+            border-image: linear-gradient(90deg, transparent, var(--gold), transparent) 1;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5), inset 0 0 10px rgba(212, 175, 55, 0.05);
+            overflow: hidden; 
+        }
+
+        .final-card:hover {
+            border-color: var(--gold);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(212, 175, 55, 0.2), inset 0 0 20px rgba(212, 175, 55, 0.1);
+        }
+
+        .final-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.1), transparent);
+        }
+        
+        .final-card-particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        
+        .final-card:hover .final-card-particles {
+            opacity: 1;
+        }
+
+        .btn-copy {
+            background: rgba(255, 255, 255, 0.1); 
+            backdrop-filter: blur(8px);
+            color: var(--gold); 
+            border: 1px solid var(--gold); 
+            padding: 15px 45px;
+            font-size: 16px;
+            letter-spacing: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            position: relative;
+            overflow: hidden;
+            font-weight: 900;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.1), 2px 2px 0 rgba(0,0,0,0.05);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+        }
+
+        .btn-copy:hover {
+            background: rgba(255, 255, 255, 0.2); 
+            color: var(--gold);
+            box-shadow: 0 5px 20px rgba(212, 175, 55, 0.4), inset 0 0 10px rgba(255,255,255,0.2);
+        }
+
+        .btn-copy::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: all 0.6s ease;
+        }
+
+        .btn-copy:hover::before {
+            left: 100%;
+        }
+
+        /* Particle effect container */
+        #particles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 350; 
+        }
+
+        .fade-out { animation: fadeOut 1s forwards ease-in-out; }
+        .fade-in { animation: fadeIn 1.5s forwards ease-in-out; }
+
+        @keyframes fadeOut {
+            from { opacity: 1; filter: blur(0); }
+            to { opacity: 0; filter: blur(10px); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; filter: blur(10px); }
+            to { opacity: 1; filter: blur(0); }
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.3; }
+            50% { opacity: 1; }
+            100% { opacity: 0.3; }
+        }
+
+        @keyframes background-stars {
+            0% { background-position: 0 0, 40px 60px, 130px 270px; }
+            100% { background-position: -550px -550px, -310px -290px, -120px -280px; }
+        }
+
+        @keyframes particle-move {
+            0% { opacity: 0; transform: translateY(0); }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-100px); }
+        }
+        
+        @keyframes final-card-particle-move {
+            0% { opacity: 0; transform: translate(0, 0); }
+            10% { opacity: 0.8; }
+            90% { opacity: 0.8; }
+            100% { opacity: 0; transform: translate(calc(Math.random() * 50px - 25px), calc(Math.random() * 50px - 25px)); }
+        }
+
+        /* Mobile responsive */
+        @media (max-width: 800px) {
+            #card-grid { grid-template-columns: repeat(3, 1fr); }
+            .final-grid { grid-template-columns: repeat(2, 1fr); }
+            .enlarged-card { width: 85vw; padding: 25px; }
+            .ec-title { font-size: 24px; }
+            
+            .glass-panel { padding: 40px 20px; width: 85vw; box-sizing: border-box; }
+            .intro-box { padding: 25px 15px; }
+            .intro-box p { 
+                white-space: normal; 
+                font-size: 14px; 
+            }
+        }
+        @media (max-width: 500px) {
+            #card-grid { grid-template-columns: repeat(2, 1fr); }
+            .final-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <div class="ambient-orb orb-1"></div>
+        <div class="ambient-orb orb-2"></div>
+        <div class="ambient-orb orb-3"></div>
+
+        <div class="glass-panel">
+            <h1 class="final-title-futuristic" style="font-size: 34px; color: var(--text-main); letter-spacing: 6px; margin-bottom: 30px; text-align: center;">Future Waves Tarot</h1>
+            
+            <div class="intro-box">
+                <p>In the journey ahead, we will draw 6 exclusive future trend cards for you,</p>
+                <p>covering Economy, Environment, Governance, Society, Tech, and Health.</p>
+                <p class="highlight">This is your future wave. Are you ready?</p>
+            </div>
+            
+            <button class="btn-copy" onclick="startGame()">Draw Your Future</button>
+        </div>
+    </div>
+
+    <div id="collection-bar" style="display: none;"></div>
+
+    <div id="main-stage" style="display: none;">
+        <div id="domain-header">
+            <div id="domain-title">Loading...</div>
+            <div id="domain-desc"></div>
+        </div>
+        <div id="card-grid"></div>
+    </div>
+
+    <div id="overlay">
+        <div class="enlarged-card" id="enlarged-card">
+            <div class="ec-tag" id="ec-tag"></div>
+            <div class="ec-title" id="ec-title"></div>
+            <div class="ec-desc" id="ec-desc"></div>
+            <div class="click-hint">Tap anywhere to continue</div>
+        </div>
+    </div>
+
+    <div id="final-screen">
+        <h1 class="final-title-futuristic" style="color: var(--text-main); letter-spacing: 8px; margin-bottom: 10px;">Future Waves</h1>
+        <p style="color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; font-size: 14px;">Insights across six domains locked</p>
+        <div class="final-grid" id="final-grid"></div>
+        <button class="btn-copy" id="btn-copy-result" onclick="copyResults()">Copy Data</button>
+    </div>
+
+    <div id="particles-container"></div>
+
+    <script>
+        const domains = [
+            {
+                name: "Economy & Business",
+                desc: "Computing power and data become the new universal currency, with commercial value generated seamlessly between virtual and physical realities.",
+                color: "var(--color-1)",
+                cards: [
+                    { title: "Future Workplace", tag: "Driver", desc: "The nature of work is evolving, including remote work, deep technological integration, and decentralized new organizational structures." },
+                    { title: "Space Data Economy", tag: "Emerging", desc: "New business models based on selling high-precision satellite imagery, Earth observation data, and spatial analysis to commercial and government clients." },
+                    { title: "Male Economy", tag: "Driver", desc: "Driven by social changes like delayed marriage and evolving masculinity norms, marking the rise of male consumer power and consumption upgrades." },
+                    { title: "AI Agent Collab", tag: "Trending", desc: "Workplaces no longer require hands-on execution, but rather directing multiple exclusive AI assistants to run parallel data collection, cleaning, and high-level modeling tasks." },
+                    { title: "Micro-Manufacturing", tag: "Brewing", desc: "Purchasing digital blueprints to instantly generate physical parts at community 3D printing centers, enabling a zero-logistics, zero-inventory production model." },
+                    { title: "Spatial Marketing", tag: "Driver", desc: "Disassembling products in VR spaces simulated by physics engines, giving customers authentic tactile sensations and deep interactive experiences in virtual environments." },
+                    { title: "Emotion-Aware Services", tag: "Trending", desc: "Wearables monitor micro-expressions in real-time, prompting systems to suggest the most effective communication strategies, achieving precise emotional value output in the service industry." },
+                    { title: "Reverse Logistics", tag: "Emerging", desc: "Using advanced operations research to design recycling links for discarded products, allowing old parts to return to factories for circular remanufacturing efficiently and cost-effectively." },
+                    { title: "Subscription Infra", tag: "Trending", desc: "Everything from housing to appliances uses dynamic subscriptions, with smart contracts settling precisely based on actual usage time, optimizing social resource allocation." },
+                    { title: "DAO Collaboration", tag: "Manifesting", desc: "Workers no longer join companies, but enter global communities run by code, jointly advancing large-scale R&D projects through voting mechanisms." }
+                ]
+            },
+            {
+                name: "Environment & Sustainability",
+                desc: "Ecological red lines are the underlying logic of all engineering, with every workflow calculated against planetary boundaries.",
+                color: "var(--color-2)",
+                cards: [
+                    { title: "Green Concrete", tag: "Brewing", desc: "Developing low-carbon cement and concrete alternatives to significantly reduce the massive carbon footprint of the construction industry, driving its transformation." },
+                    { title: "Plant-Based Milk", tag: "Trending", desc: "Extracting nutritious and sustainable alternative dairy products from plants like oats and hemp using low-environmental-impact pressing methods." },
+                    { title: "Deep Decarbonization", tag: "Driver", desc: "Comprehensively reducing greenhouse gases from fossil fuel combustion, driving a green transition across all industries from energy supply to end-manufacturing." },
+                    { title: "Direct Air Capture", tag: "Brewing", desc: "Capturing carbon dioxide directly from the atmosphere for geological storage or utilization—a crucial engineering technology for achieving global negative carbon emissions." },
+                    { title: "Orbital Debris Crisis", tag: "Trending", desc: "The international community increasingly recognizes the severe environmental threat space junk poses to the sustainability of low Earth orbit and future space exploration." },
+                    { title: "Climate Observation", tag: "Driver", desc: "Utilizing satellite constellations to monitor key climate indicators like greenhouse gases, sea levels, and deforestation at high frequencies from orbit to aid decision-making." },
+                    { title: "Smart Microgrids", tag: "Emerging", desc: "Using AI to dynamically dispatch solar panels and EV batteries across thousands of households, achieving community-level dynamic peak-load balancing." },
+                    { title: "Indoor Ecology", tag: "Trending", desc: "Introducing purifying fungi and micro-water cycles to create 100% off-grid, enclosed smart building environments with constant air quality." },
+                    { title: "Farm Robot Swarms", tag: "Driver", desc: "Farmers become commanders, operating clusters of multi-spectral micro-robots for precise weeding, pollination, and harvesting, realizing agricultural automation." },
+                    { title: "Visual Waste Sorting", tag: "Trending", desc: "Maintaining highly precise automated waste sorting networks using ultra-fast machine vision that recognizes the spectra of thousands of materials, ending landfills completely." }
+                ]
+            },
+            {
+                name: "Governance & Policy",
+                desc: "Code is law. Regulatory focus shifts from human behavior to preventing algorithmic black boxes and technological alienation.",
+                color: "var(--color-3)",
+                cards: [
+                    { title: "Neuropolitics", tag: "Manifesting", desc: "Applying cognitive neuroscience to political messaging, persuasion techniques, and deep understanding and analysis of voters' subconscious behavior." },
+                    { title: "EU AI Act", tag: "Trending", desc: "The EU's first comprehensive legal framework globally regulating the development and use of artificial intelligence, establishing international standards for algorithmic accountability." },
+                    { title: "Reskilling Urgency", tag: "Emerging", desc: "Facing structural unemployment caused by technology, society has a pressing need to conduct massive retraining and skills upgrading for the workforce." },
+                    { title: "Right to be Forgotten", tag: "Manifesting", desc: "Citizens' rights to demand the complete deletion of their personal historical information from the internet have gained explicit technical guarantees at the legal level." },
+                    { title: "Public Health Duty", tag: "Trending", desc: "Governments take on greater responsibility for ensuring citizen health through preventive public health initiatives and healthcare systems." },
+                    { title: "Bird-Friendly Skylines", tag: "Manifesting", desc: "Ecological governance measures, such as New York City passing legislation to mandate dimming skyscraper lights at night to reduce migratory bird collisions." },
+                    { title: "AI-Assisted Democracy", tag: "Brewing", desc: "Experimentally utilizing large models to support citizen consultations and summarize massive public opinions, thereby promoting larger-scale participatory decision-making." },
+                    { title: "Space Militarization", tag: "Trending", desc: "Nations race to develop national defense capabilities based in outer space, including surveillance networks, missile tracking systems, and anti-satellite weapons." },
+                    { title: "Interplanetary Gov", tag: "Brewing", desc: "Legal and political science communities begin conceptualizing early jurisdictions, property laws, and legal frameworks for future human settlements on Mars." },
+                    { title: "Smart Contract Tax", tag: "Driver", desc: "Tax systems are directly integrated with smart contracts, automatically withholding taxes the moment a transaction occurs, shifting financial work into algorithmic architecture." }
+                ]
+            },
+            {
+                name: "Society & Culture",
+                desc: "Under the impact of Mixed Reality and AGI, humanity is undergoing an unprecedented revolution in identity and cognition.",
+                color: "var(--color-4)",
+                cards: [
+                    { title: "Extraterrestrial ID", tag: "Manifesting", desc: "With the development of commercial spaceflight, cultural circles seriously discuss how humanity permanently leaving Earth reshapes the definition of 'humanity'." },
+                    { title: "Tech Moderation", tag: "Brewing", desc: "More people consciously limit their use of digital technology to improve mental health and regain control over deep thinking." },
+                    { title: "Mixed Reality Edu", tag: "Emerging", desc: "Summoning 3D holographic sandboxes in the living room, allowing teachers, students, and parents to explore across physical distances through gesture interactions." },
+                    { title: "Neurodiversity", tag: "Emerging", desc: "Society no longer views autism and similar conditions as diseases, but transforms them into workplace advantages in specific data fields through interface adaptation." },
+                    { title: "AI Companion Ethics", tag: "Trending", desc: "Exploring the boundaries of rights after humans establish deep social dependence on high-EQ AI, and the risk of hidden manipulation by regulatory algorithms." },
+                    { title: "Memory Outsourcing", tag: "Emerging", desc: "Basic knowledge no longer needs rote memorization; talent assessment completely shifts to how effectively one integrates their personal 'digital external brain'." },
+                    { title: "Narrative Engine", tag: "Driver", desc: "Film and TV plots automatically rewrite their directions based on the audience's real-time heart rate and eye-tracking data, achieving true 'one version per person' aesthetics." },
+                    { title: "Open-Source Maker", tag: "Trending", desc: "Ordinary families can proficiently download open-source blueprints and use 3D printers to repair broken parts themselves, reshaping consumer culture." },
+                    { title: "Brainwave Empathy", tag: "Brewing", desc: "Resolving conflicts no longer relies solely on language; devices directly transmit neural levels of anxiety or joy to each other, achieving true shared empathy." },
+                    { title: "Authority Axis Shift", tag: "Driver", desc: "Students no longer blindly trust a single answer but habitually cross-reference with general AI; education thoroughly shifts to cultivating the 'art of questioning'." }
+                ]
+            },
+            {
+                name: "Technology & Innovation",
+                desc: "Technology disappears into the background. Operations rely on consciousness, intent, and natural sensory interactions.",
+                color: "var(--color-5)",
+                cards: [
+                    { title: "Nano 3D Printing", tag: "Brewing", desc: "Printing customized microscopic physical components at the sub-micron level with extreme accuracy and engineering precision, reshaping precision manufacturing." },
+                    { title: "Human-Machine Synergy", tag: "Emerging", desc: "Seamless collaboration between humans and advanced robots in the workplace significantly boosts production efficiency, liberating physical labor." },
+                    { title: "Tech-Driven Edu", tag: "Driver", desc: "AI-driven digital tutors provide extremely precise, customized education tailored to a student's unique strengths, weaknesses, and cognitive pace." },
+                    { title: "Multi-Omics Sequencing", tag: "Brewing", desc: "Providing a comprehensive biological snapshot by integrating multi-dimensional data such as genomics and metabolomics, laying the foundation for precision medicine." },
+                    { title: "Affordable Top AI", tag: "Manifesting", desc: "The emergence of AI models achieving top-tier performance at extremely low computing costs completely breaks technological monopolies and accelerates global innovation." },
+                    { title: "Urban Air Mobility", tag: "Emerging", desc: "Using automated electric vertical takeoff and landing vehicles to build a 3D transportation network in urban low-altitude airspace, alleviating ground congestion." },
+                    { title: "Quantum Computing", tag: "Emerging", desc: "Utilizing the superposition and entanglement of qubits to perform complex calculations far exceeding the speed of traditional computers, breaking through research bottlenecks." },
+                    { title: "Bionic Soft Robotics", tag: "Brewing", desc: "Robots made of flexible, compliant materials enable safer physical human-machine interaction, applied in healthcare and service industries." },
+                    { title: "P2P Open-Source", tag: "Driver", desc: "People increasingly engage in direct, intermediary-free collaboration in software and hardware, causing a sharp decline in the need for centralized management institutions." },
+                    { title: "Ultra-Efficient Solar", tag: "Emerging", desc: "Adding new crystal coatings to photovoltaic panels drastically breaks the efficiency limits of traditional cells, making energy as cheap as air." }
+                ]
+            },
+            {
+                name: "Physical & Mental Health",
+                desc: "Healthcare becomes predictive maintenance. Health is not just the absence of disease, but the sustained peak of physical and cognitive performance.",
+                color: "var(--color-6)",
+                cards: [
+                    { title: "Space Pharma Eng", tag: "Manifesting", desc: "Developing drugs in microgravity to provide perfect crystalline formulations impossible on Earth, overcoming multiple intractable diseases." },
+                    { title: "Social Prescribing", tag: "Manifesting", desc: "The healthcare system views loneliness as a health risk, with doctors issuing 'social prescriptions' to participate in community mutual aid activities for treatment." },
+                    { title: "Quantified Patients", tag: "Trending", desc: "Tracking micro-physiological data via continuously monitoring wearables to enable early disease detection and 24/7 health maintenance." },
+                    { title: "Chronobiology Med", tag: "Brewing", desc: "Administering medical interventions strictly timed to an individual's circadian rhythms and biological clock, greatly enhancing efficacy and reducing systemic side effects." },
+                    { title: "Hardware Implants", tag: "Trending", desc: "Implanting micro-devices under the skin or into the nervous system to augment human physical perception or achieve specific aesthetic functional modifications." },
+                    { title: "Transhumanism", tag: "Brewing", desc: "Groups actively practicing the fundamental enhancement of bodily functions and transcending biological limits via cutting-edge tech, sparking new ethical debates." },
+                    { title: "Psychedelic Therapy", tag: "Brewing", desc: "Using specific psychoactive substances coupled with psychological counseling in clinical settings to overcome persistent mental issues like depression and PTSD." },
+                    { title: "Smart Gut Monitor", tag: "Emerging", desc: "Real-time monitoring of microbiome changes through daily automated sampling by bathroom fixtures, pushing the optimal precise diet to terminals." },
+                    { title: "Traumatic Erasure", tag: "Manifesting", desc: "Using optogenetics for precise intervention in specific brain regions to physically erase extreme pain memories from major accidents, healing psychological trauma." },
+                    { title: "Nano-Patrols", tag: "Manifesting", desc: "Tens of thousands of injected nanobots patrol the bloodstream day and night, identifying and precisely eliminating early-stage cancer cells in situ, achieving zero-trauma healthcare." }
+                ]
+            }
+        ];
+
+        let currentDomainIndex = 0;
+        let collectedCards = [];
+        let isAnimating = false;
+
+        // Init top slots
+        const collectionBar = document.getElementById('collection-bar');
+        for(let i=0; i<6; i++) {
+            const slot = document.createElement('div');
+            slot.className = 'mini-card';
+            slot.id = 'slot-' + i;
+            slot.innerText = '?';
+            collectionBar.appendChild(slot);
+        }
+
+        // Start game
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('collection-bar').style.display = 'flex';
+            document.getElementById('main-stage').style.display = 'flex';
+            loadDomain(0);
+        }
+
+        // Background particles
+        function createParticles() {
+            const container = document.getElementById('particles-container');
+            const particleCount = 100;
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.style.position = 'absolute';
+                particle.style.width = Math.random() * 3 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = `rgba(212, 175, 55, ${Math.random() * 0.5 + 0.1})`;
+                particle.style.borderRadius = '50%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animation = `particle-move ${Math.random() * 2 + 1}s ease-in-out infinite`;
+                container.appendChild(particle);
+            }
+        }
+        
+        // Final card particles
+        function createFinalCardParticles(cardContainer) {
+            const particleContainer = cardContainer.querySelector('.final-card-particles');
+            const particleCount = 20;
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.style.position = 'absolute';
+                particle.style.width = Math.random() * 2 + 1 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = `rgba(212, 175, 55, ${Math.random() * 0.3 + 0.1})`;
+                particle.style.borderRadius = '50%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animation = `final-card-particle-move ${Math.random() * 1 + 0.5}s ease-in-out infinite`;
+                particleContainer.appendChild(particle);
+            }
+        }
+
+        // Advanced transition
+        function triggerAdvancedTransition(callback) {
+            document.getElementById('collection-bar').classList.add('fade-out');
+            document.getElementById('main-stage').classList.add('fade-out');
+            
+            const container = document.getElementById('particles-container');
+            const rect = document.body.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+
+            for(let i=0; i<150; i++) {
+                const p = document.createElement('div');
+                p.style.position = 'absolute';
+                p.style.left = cx + 'px';
+                p.style.top = cy + 'px';
+                p.style.width = Math.random() * 4 + 2 + 'px';
+                p.style.height = p.style.width;
+                p.style.background = Math.random() > 0.5 ? 'var(--gold)' : '#a395b5';
+                p.style.borderRadius = '50%';
+                p.style.pointerEvents = 'none';
+                p.style.zIndex = '9999';
+                p.style.boxShadow = `0 0 10px ${p.style.background}`;
+                container.appendChild(p);
+
+                const angle = Math.random() * Math.PI * 2;
+                const distance = Math.random() * Math.max(cx, cy) * 1.5;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance;
+
+                p.animate([
+                    { transform: 'translate(-50%, -50%) scale(0)', opacity: 0, offset: 0 },
+                    { transform: `translate(calc(-50% + ${tx * 0.2}px), calc(-50% + ${ty * 0.2}px)) scale(1.5)`, opacity: 1, offset: 0.4 },
+                    { transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(0)`, opacity: 0, offset: 1 }
+                ], {
+                    duration: 2000 + Math.random() * 1000,
+                    easing: 'cubic-bezier(0.25, 1, 0.5, 1)'
+                });
+
+                setTimeout(() => p.remove(), 3000);
+            }
+
+            setTimeout(callback, 1200); 
+        }
+
+        function loadDomain(index) {
+            if (index >= domains.length) {
+                showFinalScreen();
+                return;
+            }
+
+            const domain = domains[index];
+            const titleEl = document.getElementById('domain-title');
+            titleEl.innerText = `[ ${domain.name} ]`;
+            titleEl.style.textShadow = `1px 1px 0 #000, 2px 2px 0 #000, 3px 3px 0 #000, 4px 4px 0 #000, 
+                                          5px 5px 0 ${domain.color}80, 
+                                          0 0 10px ${domain.color}`;
+            
+            document.getElementById('domain-desc').innerText = domain.desc;
+            
+            const grid = document.getElementById('card-grid');
+            grid.innerHTML = '';
+            
+            const shuffledCards = [...domain.cards].sort(() => Math.random() - 0.5);
+
+            shuffledCards.forEach((card, i) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'card-wrapper';
+                wrapper.style.animation = `fadeIn 1s ease forwards ${i * 0.08}s`;
+                wrapper.style.opacity = '0';
+                
+                wrapper.style.setProperty('--depth-color', `${domain.color}1a`);
+
+                wrapper.innerHTML = `
+                    <div class="card-face card-back" style="border-color: ${domain.color}40;"></div>
+                    <div class="card-face card-front" style="border-color: ${domain.color};">
+                        <div style="font-size:24px; color:${domain.color}">✧</div>
+                    </div>
+                `;
+                
+                wrapper.onclick = () => handleCardClick(card, domain, wrapper);
+                grid.appendChild(wrapper);
+            });
+        }
+
+        function handleCardClick(card, domain, element) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            element.style.transform = 'rotateY(180deg) scale(1.05)';
+            element.style.zIndex = '10';
+
+            setTimeout(() => {
+                showEnlargedCard(card, domain);
+            }, 600);
+        }
+
+        function showEnlargedCard(card, domain) {
+            const overlay = document.getElementById('overlay');
+            const ec = document.getElementById('enlarged-card');
+            
+            ec.classList.remove('collecting');
+            
+            document.getElementById('ec-title').innerText = card.title;
+            const tagEl = document.getElementById('ec-tag');
+            tagEl.innerText = `[ ${card.tag} ]`;
+            tagEl.style.color = domain.color;
+            
+            document.getElementById('ec-desc').innerText = card.desc;
+            
+            ec.style.border = `1px solid ${domain.color}`;
+            ec.style.boxShadow = `0 0 50px ${domain.color}30, inset 0 0 20px ${domain.color}10`;
+
+            overlay.style.display = 'flex';
+            
+            setTimeout(() => {
+                overlay.style.opacity = '1';
+                ec.classList.add('show');
+            }, 50);
+
+            overlay.onclick = () => {
+                overlay.onclick = null; 
+                moveToTop(card, domain);
+            };
+        }
+
+        function moveToTop(card, domain) {
+            const overlay = document.getElementById('overlay');
+            const ec = document.getElementById('enlarged-card');
+            
+            ec.classList.remove('show');
+            ec.classList.add('collecting');
+            overlay.style.opacity = '0';
+
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                
+                collectedCards.push({ domainName: domain.name, ...card });
+                const slot = document.getElementById('slot-' + currentDomainIndex);
+                
+                slot.innerText = card.title; 
+                
+                const topCardColors = [
+                    { bg: 'rgba(212, 175, 55, 0.15)', text: '#f5e6b3' },
+                    { bg: 'rgba(205, 149, 117, 0.15)', text: '#ebd1c5' }, 
+                    { bg: 'rgba(188, 122, 143, 0.15)', text: '#e6c8d1' }, 
+                    { bg: 'rgba(163, 149, 181, 0.15)', text: '#ded4e6' }, 
+                    { bg: 'rgba(119, 136, 153, 0.15)', text: '#d1d8df' }, 
+                    { bg: 'rgba(70, 130, 180, 0.15)', text: '#c2d6e8' }   
+                ];
+                
+                const colorConfig = topCardColors[currentDomainIndex];
+                slot.style.background = colorConfig.bg; 
+                slot.style.color = colorConfig.text;
+                
+                slot.style.backdropFilter = 'blur(10px)'; 
+                slot.style.border = '1px solid rgba(255,255,255,0.15)';
+                slot.style.borderTop = '1px solid rgba(255,255,255,0.3)'; 
+                slot.style.borderLeft = '1px solid rgba(255,255,255,0.3)'; 
+                slot.style.boxShadow = '2px 4px 10px rgba(0,0,0,0.4), inset 1px 1px 3px rgba(255,255,255,0.1)';
+                slot.classList.add('visible');
+                
+                currentDomainIndex++;
+                isAnimating = false;
+                loadDomain(currentDomainIndex);
+            }, 800);
+        }
+
+        function showFinalScreen() {
+            triggerAdvancedTransition(() => {
+                document.getElementById('collection-bar').style.display = 'none';
+                document.getElementById('main-stage').style.display = 'none';
+                
+                const finalScreen = document.getElementById('final-screen');
+                const finalGrid = document.getElementById('final-grid');
+                
+                collectedCards.forEach((card, index) => {
+                    const domainColor = domains[index].color;
+                    const div = document.createElement('div');
+                    div.className = 'final-card';
+                    div.innerHTML = `
+                        <div class="final-card-particles"></div>
+                        <div style="font-size:11px; color:${domainColor}; letter-spacing:2px; margin-bottom:8px; text-transform:uppercase; position: relative;">${card.domainName}</div>
+                        <div style="font-size:18px; font-weight:bold; color:var(--text-main); margin-bottom:12px; letter-spacing:1px; position: relative;">
+                            ${card.title} 
+                        </div>
+                        <div style="font-size:13px; color:var(--text-muted); line-height:1.6; position: relative;">${card.desc}</div>
+                    `;
+                    finalGrid.appendChild(div);
+                    createFinalCardParticles(div);
+                });
+
+                finalScreen.style.display = 'flex';
+                finalScreen.classList.add('fade-in'); 
+            });
+        }
+
+        function copyResults() {
+            let text = "✧ 2036 FUTURE SCAN MATRIX ✧\n\n";
+            collectedCards.forEach(card => {
+                text += `[${card.domainName}]\n`;
+                text += `Node: ${card.title} (${card.tag})\n`;
+                text += `Insight: ${card.desc}\n\n`;
+            });
+            
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.getElementById('btn-copy-result');
+                const originalText = btn.innerText;
+                
+                btn.innerText = "FUTURE COPIED";
+                
+                btn.style.background = "rgba(255, 255, 255, 0.3)";
+                btn.style.color = "var(--gold)";
+                
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.style.background = "rgba(255, 255, 255, 0.1)"; 
+                    btn.style.color = "var(--gold)"; 
+                }, 2000);
+            }).catch(err => {
+                alert('Copy failed, please select manually.');
+            });
+        }
+
+        window.onload = () => {
+            createParticles(); 
+        };
+    </script>
+</body>
+</html>
